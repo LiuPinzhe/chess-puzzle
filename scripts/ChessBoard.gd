@@ -1,0 +1,131 @@
+extends Control
+class_name ChessBoard
+
+const SQUARE_SIZE = 64
+
+var board_state: Array = []
+var selected_piece: ChessPiece = null
+var current_player: ChessPiece.PieceColor = ChessPiece.PieceColor.WHITE
+var highlights: Array[ColorRect] = []
+
+signal game_over(winner: ChessPiece.PieceColor)
+
+func _ready():
+	custom_minimum_size = Vector2(512, 512)
+	_init_board()
+	_create_pieces()
+
+func _draw():
+	for y in range(8):
+		for x in range(8):
+			var color = Color(0.93, 0.93, 0.82) if (x + y) % 2 == 0 else Color(0.45, 0.59, 0.34)
+			draw_rect(Rect2(x * SQUARE_SIZE, y * SQUARE_SIZE, SQUARE_SIZE, SQUARE_SIZE), color)
+
+func _init_board():
+	for y in range(8):
+		var row = []
+		for x in range(8):
+			row.append(null)
+		board_state.append(row)
+
+func _create_pieces():
+	var piece_scene = preload("res://scripts/ChessPiece.gd")
+	
+	# 黑方
+	_add_piece(ChessPiece.PieceType.ROOK, ChessPiece.PieceColor.BLACK, Vector2i(0, 0))
+	_add_piece(ChessPiece.PieceType.KNIGHT, ChessPiece.PieceColor.BLACK, Vector2i(1, 0))
+	_add_piece(ChessPiece.PieceType.BISHOP, ChessPiece.PieceColor.BLACK, Vector2i(2, 0))
+	_add_piece(ChessPiece.PieceType.QUEEN, ChessPiece.PieceColor.BLACK, Vector2i(3, 0))
+	_add_piece(ChessPiece.PieceType.KING, ChessPiece.PieceColor.BLACK, Vector2i(4, 0))
+	_add_piece(ChessPiece.PieceType.BISHOP, ChessPiece.PieceColor.BLACK, Vector2i(5, 0))
+	_add_piece(ChessPiece.PieceType.KNIGHT, ChessPiece.PieceColor.BLACK, Vector2i(6, 0))
+	_add_piece(ChessPiece.PieceType.ROOK, ChessPiece.PieceColor.BLACK, Vector2i(7, 0))
+	for x in range(8):
+		_add_piece(ChessPiece.PieceType.PAWN, ChessPiece.PieceColor.BLACK, Vector2i(x, 1))
+	
+	# 白方
+	for x in range(8):
+		_add_piece(ChessPiece.PieceType.PAWN, ChessPiece.PieceColor.WHITE, Vector2i(x, 6))
+	_add_piece(ChessPiece.PieceType.ROOK, ChessPiece.PieceColor.WHITE, Vector2i(0, 7))
+	_add_piece(ChessPiece.PieceType.KNIGHT, ChessPiece.PieceColor.WHITE, Vector2i(1, 7))
+	_add_piece(ChessPiece.PieceType.BISHOP, ChessPiece.PieceColor.WHITE, Vector2i(2, 7))
+	_add_piece(ChessPiece.PieceType.QUEEN, ChessPiece.PieceColor.WHITE, Vector2i(3, 7))
+	_add_piece(ChessPiece.PieceType.KING, ChessPiece.PieceColor.WHITE, Vector2i(4, 7))
+	_add_piece(ChessPiece.PieceType.BISHOP, ChessPiece.PieceColor.WHITE, Vector2i(5, 7))
+	_add_piece(ChessPiece.PieceType.KNIGHT, ChessPiece.PieceColor.WHITE, Vector2i(6, 7))
+	_add_piece(ChessPiece.PieceType.ROOK, ChessPiece.PieceColor.WHITE, Vector2i(7, 7))
+
+func _add_piece(type: ChessPiece.PieceType, color: ChessPiece.PieceColor, pos: Vector2i):
+	var piece = ChessPiece.new()
+	piece.setup(type, color, pos)
+	piece.position = Vector2(pos.x * SQUARE_SIZE, pos.y * SQUARE_SIZE)
+	piece.piece_clicked.connect(_on_piece_clicked)
+	add_child(piece)
+	board_state[pos.y][pos.x] = piece
+
+func _on_piece_clicked(piece: ChessPiece):
+	print("棋盘接收到点击: ", piece.piece_type, " ", piece.piece_color)
+	
+	if piece.piece_color != current_player:
+		return
+	
+	if selected_piece == piece:
+		_deselect()
+		return
+	
+	_select(piece)
+
+func _select(piece: ChessPiece):
+	if selected_piece:
+		selected_piece.set_selected(false)
+	
+	selected_piece = piece
+	piece.set_selected(true)
+	
+	_clear_highlights()
+	var moves = piece.get_possible_moves(board_state)
+	for move in moves:
+		var highlight = ColorRect.new()
+		highlight.position = Vector2(move.x * SQUARE_SIZE, move.y * SQUARE_SIZE)
+		highlight.size = Vector2(SQUARE_SIZE, SQUARE_SIZE)
+		highlight.color = Color(0, 1, 0, 0.3)
+		highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(highlight)
+		highlights.append(highlight)
+
+func _deselect():
+	if selected_piece:
+		selected_piece.set_selected(false)
+		selected_piece = null
+	_clear_highlights()
+
+func _clear_highlights():
+	for h in highlights:
+		h.queue_free()
+	highlights.clear()
+
+func _gui_input(event):
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if selected_piece:
+			var pos = Vector2i(int(event.position.x / SQUARE_SIZE), int(event.position.y / SQUARE_SIZE))
+			if pos.x >= 0 and pos.x < 8 and pos.y >= 0 and pos.y < 8:
+				var moves = selected_piece.get_possible_moves(board_state)
+				if pos in moves:
+					_move_piece(selected_piece, pos)
+
+func _move_piece(piece: ChessPiece, to: Vector2i):
+	var from = piece.board_position
+	
+	var target = board_state[to.y][to.x]
+	if target:
+		target.queue_free()
+		if target.piece_type == ChessPiece.PieceType.KING:
+			game_over.emit(piece.piece_color)
+	
+	board_state[from.y][from.x] = null
+	board_state[to.y][to.x] = piece
+	piece.board_position = to
+	piece.position = Vector2(to.x * SQUARE_SIZE, to.y * SQUARE_SIZE)
+	
+	current_player = ChessPiece.PieceColor.BLACK if current_player == ChessPiece.PieceColor.WHITE else ChessPiece.PieceColor.WHITE
+	_deselect()

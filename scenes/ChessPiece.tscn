@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://dhg75q16fvxs6"]
+
+[ext_resource type="Script" uid="uid://ryfys04p6u3a" path="res://scripts/ChessPiece.gd" id="1_0x8vj"]
+
+[node name="ChessPiece" type="Button"]
+script = ExtResource("1_0x8vj")
+flat = true
+
