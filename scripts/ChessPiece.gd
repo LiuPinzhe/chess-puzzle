@@ -25,14 +25,22 @@ func setup(type: PieceType, color: PieceColor, pos: Vector2i):
 	piece_color = color
 	board_position = pos
 	
-	var piece_names = ["pawn", "rook", "knight", "bishop", "queen", "king"]
+	var sprite_index = {
+		PieceType.PAWN: 0,
+		PieceType.KNIGHT: 1,
+		PieceType.ROOK: 2,
+		PieceType.BISHOP: 3,
+		PieceType.QUEEN: 4,
+		PieceType.KING: 5
+	}
+	
 	var color_folder = "WhitePieces" if color == PieceColor.WHITE else "BlackPieces"
 	var texture_path = "res://assets/pieces/" + color_folder + ".png"
 	
 	var texture = load(texture_path)
 	var atlas = AtlasTexture.new()
 	atlas.atlas = texture
-	atlas.region = Rect2(type * 16, 0, 16, 16)
+	atlas.region = Rect2(sprite_index[type] * 16, 0, 16, 16)
 	
 	icon = atlas
 	expand_icon = true

@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3 uid="uid://flecx2n6d2pt"]
 
-[ext_resource type="Script" path="res://scripts/ChessGame.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/ChessBoard.gd" id="2"]
+[ext_resource type="Script" uid="uid://yydybn6nm0ka" path="res://scripts/ChessGame.gd" id="1"]
+[ext_resource type="Script" uid="uid://b55qae07kxmgt" path="res://scripts/ChessBoard.gd" id="2"]
 
 [node name="ChessGame" type="Control"]
 layout_mode = 3
