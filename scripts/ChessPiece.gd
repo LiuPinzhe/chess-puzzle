@@ -9,6 +9,8 @@ var piece_color: PieceColor
 var board_position: Vector2i
 var is_dragging = false
 var original_position = Vector2.ZERO
+var drag_start_pos = Vector2.ZERO
+const DRAG_THRESHOLD = 5.0
 
 signal piece_clicked(piece: ChessPiece)
 signal piece_drag_started(piece: ChessPiece)
@@ -19,29 +21,37 @@ func _ready():
 	size = Vector2(64, 64)
 	flat = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	z_index = 20
 
 func _gui_input(event):
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
-			is_dragging = true
+			drag_start_pos = get_global_mouse_position()
 			original_position = position
-			z_index = 100
-			piece_drag_started.emit(self)
 			get_viewport().set_input_as_handled()
 		else:
+			var mouse_moved = get_global_mouse_position().distance_to(drag_start_pos)
 			if is_dragging:
 				is_dragging = false
 				z_index = 20
 				var drop_global_pos = get_global_mouse_position()
 				piece_drag_ended.emit(self, drop_global_pos)
 				get_viewport().set_input_as_handled()
-			else:
+			elif mouse_moved < DRAG_THRESHOLD:
 				piece_clicked.emit(self)
+				get_viewport().set_input_as_handled()
 	
-	if event is InputEventMouseMotion and is_dragging:
-		var mouse_pos = get_global_mouse_position()
-		position = mouse_pos - get_parent().global_position - size / 2
-		get_viewport().set_input_as_handled()
+	if event is InputEventMouseMotion:
+		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			var mouse_moved = get_global_mouse_position().distance_to(drag_start_pos)
+			if mouse_moved > DRAG_THRESHOLD and not is_dragging:
+				is_dragging = true
+				z_index = 100
+				piece_drag_started.emit(self)
+			if is_dragging:
+				var mouse_pos = get_global_mouse_position()
+				position = mouse_pos - get_parent().global_position - size / 2
+				get_viewport().set_input_as_handled()
 
 func setup(type: PieceType, color: PieceColor, pos: Vector2i):
 	piece_type = type

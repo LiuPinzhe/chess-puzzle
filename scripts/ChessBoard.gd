@@ -8,6 +8,8 @@ var selected_piece: ChessPiece = null
 var current_player: ChessPiece.PieceColor = ChessPiece.PieceColor.WHITE
 var highlights: Array[ColorRect] = []
 var selection_highlight: ColorRect = null
+var last_move_from: ColorRect = null
+var last_move_to: ColorRect = null
 
 signal game_over(winner: ChessPiece.PieceColor)
 
@@ -70,6 +72,12 @@ func _add_piece(type: ChessPiece.PieceType, color: ChessPiece.PieceColor, pos: V
 func _on_piece_clicked(piece: ChessPiece):
 	print("棋盘接收到点击: ", piece.piece_type, " ", piece.piece_color)
 	
+	if selected_piece:
+		var moves = selected_piece.get_possible_moves(board_state)
+		if piece.board_position in moves:
+			_move_piece(selected_piece, piece.board_position)
+			return
+	
 	if piece.piece_color != current_player:
 		return
 	
@@ -92,7 +100,7 @@ func _select(piece: ChessPiece):
 	selection_highlight = ColorRect.new()
 	selection_highlight.position = Vector2(piece.board_position.x * SQUARE_SIZE, piece.board_position.y * SQUARE_SIZE)
 	selection_highlight.size = Vector2(SQUARE_SIZE, SQUARE_SIZE)
-	selection_highlight.color = Color(0.96, 0.96, 0.41, 0.6)
+	selection_highlight.color = Color(0.81, 0.81, 0.44)
 	selection_highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	selection_highlight.z_index = 5
 	add_child(selection_highlight)
@@ -137,7 +145,7 @@ func _on_piece_drag_started(piece: ChessPiece):
 	selection_highlight = ColorRect.new()
 	selection_highlight.position = Vector2(piece.board_position.x * SQUARE_SIZE, piece.board_position.y * SQUARE_SIZE)
 	selection_highlight.size = Vector2(SQUARE_SIZE, SQUARE_SIZE)
-	selection_highlight.color = Color(0.96, 0.96, 0.41, 0.6)
+	selection_highlight.color = Color(0.81, 0.81, 0.44)
 	selection_highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	selection_highlight.z_index = 5
 	add_child(selection_highlight)
@@ -180,6 +188,27 @@ func _gui_input(event):
 
 func _move_piece(piece: ChessPiece, to: Vector2i):
 	var from = piece.board_position
+	
+	if last_move_from:
+		last_move_from.queue_free()
+	if last_move_to:
+		last_move_to.queue_free()
+	
+	last_move_from = ColorRect.new()
+	last_move_from.position = Vector2(from.x * SQUARE_SIZE, from.y * SQUARE_SIZE)
+	last_move_from.size = Vector2(SQUARE_SIZE, SQUARE_SIZE)
+	last_move_from.color = Color(0.67, 0.71, 0.38)
+	last_move_from.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	last_move_from.z_index = 5
+	add_child(last_move_from)
+	
+	last_move_to = ColorRect.new()
+	last_move_to.position = Vector2(to.x * SQUARE_SIZE, to.y * SQUARE_SIZE)
+	last_move_to.size = Vector2(SQUARE_SIZE, SQUARE_SIZE)
+	last_move_to.color = Color(0.67, 0.71, 0.38)
+	last_move_to.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	last_move_to.z_index = 5
+	add_child(last_move_to)
 	
 	var target = board_state[to.y][to.x]
 	if target:
