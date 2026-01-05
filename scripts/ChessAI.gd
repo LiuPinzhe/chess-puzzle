@@ -11,7 +11,7 @@ const PIECE_VALUES = {
 }
 
 func get_best_move(board_state: Array, color: ChessPiece.PieceColor) -> Dictionary:
-	var best_move = null
+	var best_move = {}
 	var best_score = -INF
 	
 	for y in range(8):

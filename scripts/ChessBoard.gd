@@ -13,14 +13,15 @@ var last_move_to: ColorRect = null
 var ai_enabled = false
 var ai: ChessAI = null
 var is_ai_thinking = false
+var current_level = 1
 
 signal game_over(winner: ChessPiece.PieceColor)
+signal level_complete(level: int)
 
 func _ready():
 	custom_minimum_size = Vector2(512, 512)
 	ai = ChessAI.new()
-	_init_board()
-	_create_pieces()
+	load_level(current_level)
 
 func _draw():
 	for y in range(8):
@@ -36,31 +37,13 @@ func _init_board():
 		board_state.append(row)
 
 func _create_pieces():
-	var piece_scene = preload("res://scripts/ChessPiece.gd")
+	var level_data = LevelConfig.get_level(current_level)
 	
-	# 黑方
-	_add_piece(ChessPiece.PieceType.ROOK, ChessPiece.PieceColor.BLACK, Vector2i(0, 0))
-	_add_piece(ChessPiece.PieceType.KNIGHT, ChessPiece.PieceColor.BLACK, Vector2i(1, 0))
-	_add_piece(ChessPiece.PieceType.BISHOP, ChessPiece.PieceColor.BLACK, Vector2i(2, 0))
-	_add_piece(ChessPiece.PieceType.QUEEN, ChessPiece.PieceColor.BLACK, Vector2i(3, 0))
-	_add_piece(ChessPiece.PieceType.KING, ChessPiece.PieceColor.BLACK, Vector2i(4, 0))
-	_add_piece(ChessPiece.PieceType.BISHOP, ChessPiece.PieceColor.BLACK, Vector2i(5, 0))
-	_add_piece(ChessPiece.PieceType.KNIGHT, ChessPiece.PieceColor.BLACK, Vector2i(6, 0))
-	_add_piece(ChessPiece.PieceType.ROOK, ChessPiece.PieceColor.BLACK, Vector2i(7, 0))
-	for x in range(8):
-		_add_piece(ChessPiece.PieceType.PAWN, ChessPiece.PieceColor.BLACK, Vector2i(x, 1))
+	for piece_data in level_data.white:
+		_add_piece(piece_data.type, ChessPiece.PieceColor.WHITE, piece_data.pos)
 	
-	# 白方
-	for x in range(8):
-		_add_piece(ChessPiece.PieceType.PAWN, ChessPiece.PieceColor.WHITE, Vector2i(x, 6))
-	_add_piece(ChessPiece.PieceType.ROOK, ChessPiece.PieceColor.WHITE, Vector2i(0, 7))
-	_add_piece(ChessPiece.PieceType.KNIGHT, ChessPiece.PieceColor.WHITE, Vector2i(1, 7))
-	_add_piece(ChessPiece.PieceType.BISHOP, ChessPiece.PieceColor.WHITE, Vector2i(2, 7))
-	_add_piece(ChessPiece.PieceType.QUEEN, ChessPiece.PieceColor.WHITE, Vector2i(3, 7))
-	_add_piece(ChessPiece.PieceType.KING, ChessPiece.PieceColor.WHITE, Vector2i(4, 7))
-	_add_piece(ChessPiece.PieceType.BISHOP, ChessPiece.PieceColor.WHITE, Vector2i(5, 7))
-	_add_piece(ChessPiece.PieceType.KNIGHT, ChessPiece.PieceColor.WHITE, Vector2i(6, 7))
-	_add_piece(ChessPiece.PieceType.ROOK, ChessPiece.PieceColor.WHITE, Vector2i(7, 7))
+	for piece_data in level_data.black:
+		_add_piece(piece_data.type, ChessPiece.PieceColor.BLACK, piece_data.pos)
 
 func _add_piece(type: ChessPiece.PieceType, color: ChessPiece.PieceColor, pos: Vector2i):
 	var piece = ChessPiece.new()
@@ -228,6 +211,8 @@ func _move_piece(piece: ChessPiece, to: Vector2i):
 	if target:
 		target.queue_free()
 		if target.piece_type == ChessPiece.PieceType.KING:
+			if target.piece_color == ChessPiece.PieceColor.BLACK:
+				level_complete.emit(current_level)
 			game_over.emit(piece.piece_color)
 	
 	board_state[from.y][from.x] = null
@@ -246,7 +231,7 @@ func _ai_move():
 	await get_tree().create_timer(0.5).timeout
 	
 	var move = ai.get_best_move(board_state, ChessPiece.PieceColor.BLACK)
-	if move:
+	if move.has("piece") and move.has("to"):
 		_move_piece(move.piece, move.to)
 	
 	is_ai_thinking = false
@@ -255,3 +240,40 @@ func set_ai_enabled(enabled: bool):
 	ai_enabled = enabled
 	if ai_enabled and current_player == ChessPiece.PieceColor.BLACK and not is_ai_thinking:
 		_ai_move()
+
+func load_level(level: int):
+	current_level = level
+	_clear_board()
+	_init_board()
+	_create_pieces()
+	current_player = ChessPiece.PieceColor.WHITE
+	queue_redraw()
+
+func _clear_board():
+	for y in range(8):
+		for x in range(8):
+			if board_state.size() > y and board_state[y].size() > x:
+				var piece = board_state[y][x]
+				if piece:
+					piece.queue_free()
+	
+	board_state.clear()
+	
+	if selection_highlight:
+		selection_highlight.queue_free()
+		selection_highlight = null
+	if last_move_from:
+		last_move_from.queue_free()
+		last_move_from = null
+	if last_move_to:
+		last_move_to.queue_free()
+		last_move_to = null
+	
+	for h in highlights:
+		h.queue_free()
+	highlights.clear()
+	
+	selected_piece = null
+
+func get_level_name() -> String:
+	return LevelConfig.get_level(current_level).name
