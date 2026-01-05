@@ -14,9 +14,16 @@ var ai_enabled = false
 var ai: ChessAI = null
 var is_ai_thinking = false
 var current_level = 1
+var portal_position: Vector2i = Vector2i(-1, -1)
+var portal_label: Label = null
+var moves_remaining: int = 1
+var is_game_over: bool = false
+var has_converted: bool = false
+var white_king_position: Vector2i = Vector2i(-1, -1)
 
 signal game_over(winner: ChessPiece.PieceColor)
 signal level_complete(level: int)
+signal white_king_captured()
 
 func _ready():
 	custom_minimum_size = Vector2(512, 512)
@@ -39,11 +46,31 @@ func _init_board():
 func _create_pieces():
 	var level_data = LevelConfig.get_level(current_level)
 	
+	if level_data.has("portal"):
+		portal_position = level_data.portal
+		_create_portal(portal_position)
+	else:
+		portal_position = Vector2i(-1, -1)
+	
 	for piece_data in level_data.white:
 		_add_piece(piece_data.type, ChessPiece.PieceColor.WHITE, piece_data.pos)
+		if piece_data.type == ChessPiece.PieceType.KING:
+			white_king_position = piece_data.pos
 	
 	for piece_data in level_data.black:
 		_add_piece(piece_data.type, ChessPiece.PieceColor.BLACK, piece_data.pos)
+
+func _create_portal(pos: Vector2i):
+	portal_label = Label.new()
+	portal_label.text = "🌀"
+	portal_label.position = Vector2(pos.x * SQUARE_SIZE, pos.y * SQUARE_SIZE)
+	portal_label.size = Vector2(SQUARE_SIZE, SQUARE_SIZE)
+	portal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	portal_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	portal_label.add_theme_font_size_override("font_size", 48)
+	portal_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portal_label.z_index = 10
+	add_child(portal_label)
 
 func _add_piece(type: ChessPiece.PieceType, color: ChessPiece.PieceColor, pos: Vector2i):
 	var piece = ChessPiece.new()
@@ -57,7 +84,7 @@ func _add_piece(type: ChessPiece.PieceType, color: ChessPiece.PieceColor, pos: V
 	board_state[pos.y][pos.x] = piece
 
 func _on_piece_clicked(piece: ChessPiece):
-	if is_ai_thinking:
+	if is_ai_thinking or is_game_over:
 		return
 	
 	print("棋盘接收到点击: ", piece.piece_type, " ", piece.piece_color)
@@ -120,7 +147,7 @@ func _clear_highlights():
 	highlights.clear()
 
 func _on_piece_drag_started(piece: ChessPiece):
-	if is_ai_thinking:
+	if is_ai_thinking or is_game_over:
 		return
 	
 	if piece.piece_color != current_player:
@@ -155,7 +182,7 @@ func _on_piece_drag_started(piece: ChessPiece):
 		highlights.append(highlight)
 
 func _on_piece_drag_ended(piece: ChessPiece, drop_pos: Vector2):
-	if is_ai_thinking:
+	if is_ai_thinking or is_game_over:
 		piece.position = Vector2(piece.board_position.x * SQUARE_SIZE, piece.board_position.y * SQUARE_SIZE)
 		return
 	
@@ -209,21 +236,53 @@ func _move_piece(piece: ChessPiece, to: Vector2i):
 	
 	var target = board_state[to.y][to.x]
 	if target:
-		target.queue_free()
 		if target.piece_type == ChessPiece.PieceType.KING:
-			if target.piece_color == ChessPiece.PieceColor.BLACK:
+			var target_color = target.piece_color
+			target.queue_free()
+			board_state[from.y][from.x] = null
+			board_state[to.y][to.x] = piece
+			piece.board_position = to
+			piece.position = Vector2(to.x * SQUARE_SIZE, to.y * SQUARE_SIZE)
+			_deselect()
+			
+			await get_tree().create_timer(0.5).timeout
+			
+			if target_color == ChessPiece.PieceColor.BLACK:
+				is_game_over = true
 				level_complete.emit(current_level)
+			else:
+				var level_data = LevelConfig.get_level(current_level)
+				if level_data.get("convert_on_loss", false) and not has_converted:
+					white_king_captured.emit()
+					return
 			game_over.emit(piece.piece_color)
+			return
+		else:
+			target.queue_free()
 	
 	board_state[from.y][from.x] = null
 	board_state[to.y][to.x] = piece
 	piece.board_position = to
 	piece.position = Vector2(to.x * SQUARE_SIZE, to.y * SQUARE_SIZE)
 	
-	current_player = ChessPiece.PieceColor.BLACK if current_player == ChessPiece.PieceColor.WHITE else ChessPiece.PieceColor.WHITE
+	if portal_position != Vector2i(-1, -1) and to == portal_position and piece.piece_type == ChessPiece.PieceType.KING:
+		is_game_over = true
+		level_complete.emit(current_level)
+		game_over.emit(piece.piece_color)
+		return
+	
+	moves_remaining -= 1
+	if moves_remaining <= 0:
+		current_player = ChessPiece.PieceColor.BLACK if current_player == ChessPiece.PieceColor.WHITE else ChessPiece.PieceColor.WHITE
+		moves_remaining = _get_moves_per_turn()
 	_deselect()
 	
-	if ai_enabled and current_player == ChessPiece.PieceColor.BLACK and not is_ai_thinking:
+	var level_data = LevelConfig.get_level(current_level)
+	if level_data.get("no_ai", false):
+		if current_player == ChessPiece.PieceColor.BLACK:
+			current_player = ChessPiece.PieceColor.WHITE
+			moves_remaining = _get_moves_per_turn()
+	elif ai_enabled and current_player == ChessPiece.PieceColor.BLACK and not is_ai_thinking:
 		_ai_move()
 
 func _ai_move():
@@ -247,6 +306,9 @@ func load_level(level: int):
 	_init_board()
 	_create_pieces()
 	current_player = ChessPiece.PieceColor.WHITE
+	moves_remaining = _get_moves_per_turn()
+	is_game_over = false
+	has_converted = false
 	queue_redraw()
 
 func _clear_board():
@@ -258,6 +320,10 @@ func _clear_board():
 					piece.queue_free()
 	
 	board_state.clear()
+	
+	if portal_label:
+		portal_label.queue_free()
+		portal_label = null
 	
 	if selection_highlight:
 		selection_highlight.queue_free()
@@ -277,3 +343,28 @@ func _clear_board():
 
 func get_level_name() -> String:
 	return LevelConfig.get_level(current_level).name
+
+func _get_moves_per_turn() -> int:
+	var level_data = LevelConfig.get_level(current_level)
+	if level_data.get("double_move", false) and current_player == ChessPiece.PieceColor.WHITE:
+		return 2
+	return 1
+
+func get_moves_remaining() -> int:
+	return moves_remaining
+
+func convert_black_to_white():
+	has_converted = true
+	is_game_over = false
+	current_player = ChessPiece.PieceColor.WHITE
+	moves_remaining = _get_moves_per_turn()
+	
+	for y in range(8):
+		for x in range(8):
+			var piece = board_state[y][x]
+			if piece and piece.piece_color == ChessPiece.PieceColor.BLACK and piece.piece_type != ChessPiece.PieceType.KING:
+				piece.piece_color = ChessPiece.PieceColor.WHITE
+				piece.setup(piece.piece_type, ChessPiece.PieceColor.WHITE, piece.board_position)
+	
+	if white_king_position != Vector2i(-1, -1):
+		_add_piece(ChessPiece.PieceType.KING, ChessPiece.PieceColor.WHITE, white_king_position)
