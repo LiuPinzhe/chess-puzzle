@@ -10,11 +10,15 @@ var highlights: Array[ColorRect] = []
 var selection_highlight: ColorRect = null
 var last_move_from: ColorRect = null
 var last_move_to: ColorRect = null
+var ai_enabled = false
+var ai: ChessAI = null
+var is_ai_thinking = false
 
 signal game_over(winner: ChessPiece.PieceColor)
 
 func _ready():
 	custom_minimum_size = Vector2(512, 512)
+	ai = ChessAI.new()
 	_init_board()
 	_create_pieces()
 
@@ -70,6 +74,9 @@ func _add_piece(type: ChessPiece.PieceType, color: ChessPiece.PieceColor, pos: V
 	board_state[pos.y][pos.x] = piece
 
 func _on_piece_clicked(piece: ChessPiece):
+	if is_ai_thinking:
+		return
+	
 	print("棋盘接收到点击: ", piece.piece_type, " ", piece.piece_color)
 	
 	if selected_piece:
@@ -130,6 +137,9 @@ func _clear_highlights():
 	highlights.clear()
 
 func _on_piece_drag_started(piece: ChessPiece):
+	if is_ai_thinking:
+		return
+	
 	if piece.piece_color != current_player:
 		return
 	
@@ -162,6 +172,10 @@ func _on_piece_drag_started(piece: ChessPiece):
 		highlights.append(highlight)
 
 func _on_piece_drag_ended(piece: ChessPiece, drop_pos: Vector2):
+	if is_ai_thinking:
+		piece.position = Vector2(piece.board_position.x * SQUARE_SIZE, piece.board_position.y * SQUARE_SIZE)
+		return
+	
 	if piece.piece_color != current_player:
 		piece.position = Vector2(piece.board_position.x * SQUARE_SIZE, piece.board_position.y * SQUARE_SIZE)
 		return
@@ -223,3 +237,21 @@ func _move_piece(piece: ChessPiece, to: Vector2i):
 	
 	current_player = ChessPiece.PieceColor.BLACK if current_player == ChessPiece.PieceColor.WHITE else ChessPiece.PieceColor.WHITE
 	_deselect()
+	
+	if ai_enabled and current_player == ChessPiece.PieceColor.BLACK and not is_ai_thinking:
+		_ai_move()
+
+func _ai_move():
+	is_ai_thinking = true
+	await get_tree().create_timer(0.5).timeout
+	
+	var move = ai.get_best_move(board_state, ChessPiece.PieceColor.BLACK)
+	if move:
+		_move_piece(move.piece, move.to)
+	
+	is_ai_thinking = false
+
+func set_ai_enabled(enabled: bool):
+	ai_enabled = enabled
+	if ai_enabled and current_player == ChessPiece.PieceColor.BLACK and not is_ai_thinking:
+		_ai_move()

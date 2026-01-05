@@ -52,3 +52,7 @@ horizontal_alignment = 1
 [node name="RestartButton" type="Button" parent="UIPanel"]
 layout_mode = 2
 text = "重新开始"
+
+[node name="AIToggle" type="CheckButton" parent="UIPanel"]
+layout_mode = 2
+text = "AI对手"
