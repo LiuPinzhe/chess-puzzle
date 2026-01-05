@@ -117,6 +117,27 @@ static func get_level(level_num: int) -> Dictionary:
 				],
 				"realtime_mode": true
 			}
+		7:
+			return {
+				"name": "关卡7: 佣兵骑士",
+				"white": [
+					{"type": ChessPiece.PieceType.KING, "pos": Vector2i(4, 7)},
+					{"type": ChessPiece.PieceType.PAWN, "pos": Vector2i(2, 6)},
+					{"type": ChessPiece.PieceType.PAWN, "pos": Vector2i(3, 6)},
+					{"type": ChessPiece.PieceType.PAWN, "pos": Vector2i(4, 6)},
+					{"type": ChessPiece.PieceType.PAWN, "pos": Vector2i(5, 6)},
+					{"type": ChessPiece.PieceType.PAWN, "pos": Vector2i(6, 6)}
+				],
+				"black": [
+					{"type": ChessPiece.PieceType.KING, "pos": Vector2i(4, 0)},
+					{"type": ChessPiece.PieceType.PAWN, "pos": Vector2i(2, 1)},
+					{"type": ChessPiece.PieceType.PAWN, "pos": Vector2i(3, 1)},
+					{"type": ChessPiece.PieceType.PAWN, "pos": Vector2i(4, 1)},
+					{"type": ChessPiece.PieceType.PAWN, "pos": Vector2i(5, 1)},
+					{"type": ChessPiece.PieceType.PAWN, "pos": Vector2i(6, 1)}
+				],
+				"disguised_pawns": true
+			}
 		_:
 			return get_level(2)
 

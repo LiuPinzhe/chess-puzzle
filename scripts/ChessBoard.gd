@@ -75,7 +75,9 @@ func _create_portal(pos: Vector2i):
 
 func _add_piece(type: ChessPiece.PieceType, color: ChessPiece.PieceColor, pos: Vector2i):
 	var piece = ChessPiece.new()
-	piece.setup(type, color, pos)
+	var level_data = LevelConfig.get_level(current_level)
+	var disguise = ChessPiece.PieceType.KNIGHT if level_data.get("disguised_pawns", false) and type == ChessPiece.PieceType.PAWN and color == ChessPiece.PieceColor.WHITE else -1
+	piece.setup(type, color, pos, disguise)
 	piece.position = Vector2(pos.x * SQUARE_SIZE, pos.y * SQUARE_SIZE)
 	piece.z_index = 20
 	piece.piece_clicked.connect(_on_piece_clicked)

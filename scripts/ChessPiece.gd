@@ -11,6 +11,7 @@ var is_dragging = false
 var original_position = Vector2.ZERO
 var drag_start_pos = Vector2.ZERO
 const DRAG_THRESHOLD = 5.0
+var actual_type: PieceType
 
 signal piece_clicked(piece: ChessPiece)
 signal piece_drag_started(piece: ChessPiece)
@@ -53,10 +54,11 @@ func _gui_input(event):
 				position = mouse_pos - get_parent().global_position - size / 2
 				get_viewport().set_input_as_handled()
 
-func setup(type: PieceType, color: PieceColor, pos: Vector2i):
+func setup(type: PieceType, color: PieceColor, pos: Vector2i, disguise: PieceType = -1):
 	piece_type = type
 	piece_color = color
 	board_position = pos
+	actual_type = type if disguise == -1 else disguise
 	
 	var sprite_index = {
 		PieceType.PAWN: 0,
@@ -88,8 +90,9 @@ func set_selected(selected: bool):
 
 func get_possible_moves(board_state: Array) -> Array[Vector2i]:
 	var moves: Array[Vector2i] = []
+	var move_type = actual_type
 	
-	match piece_type:
+	match move_type:
 		PieceType.PAWN:
 			var direction = -1 if piece_color == PieceColor.WHITE else 1
 			var forward = Vector2i(board_position.x, board_position.y + direction)
