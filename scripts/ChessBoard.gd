@@ -79,7 +79,7 @@ func _add_piece(type: ChessPiece.PieceType, color: ChessPiece.PieceColor, pos: V
 	var disguise = ChessPiece.PieceType.KNIGHT if level_data.get("disguised_pawns", false) and type == ChessPiece.PieceType.PAWN and color == ChessPiece.PieceColor.WHITE else -1
 	piece.setup(type, color, pos, disguise)
 	piece.position = Vector2(pos.x * SQUARE_SIZE, pos.y * SQUARE_SIZE)
-	piece.z_index = 20
+	piece.z_index = 30  # 确保棋子在高亮之上
 	piece.piece_clicked.connect(_on_piece_clicked)
 	piece.piece_drag_started.connect(_on_piece_drag_started)
 	piece.piece_drag_ended.connect(_on_piece_drag_ended)
@@ -91,19 +91,25 @@ func _on_piece_clicked(piece: ChessPiece):
 		return
 	
 	var level_data = LevelConfig.get_level(current_level)
-	if not level_data.get("realtime_mode", false) and piece.piece_color != current_player:
-		return
 	
-	if level_data.get("realtime_mode", false) and piece.piece_color != ChessPiece.PieceColor.WHITE:
-		return
-	
-	print("棋盘接收到点击: ", piece.piece_type, " ", piece.piece_color)
-	
+	# 如果已选中棋子，检查是否可以吃掉点击的棋子
 	if selected_piece:
 		var moves = selected_piece.get_possible_moves(board_state)
 		if piece.board_position in moves:
+			# 可以吃掉这个棋子
 			_move_piece(selected_piece, piece.board_position)
 			return
+	
+	# 检查是否可以选择这个棋子
+	if not level_data.get("realtime_mode", false) and piece.piece_color != current_player:
+		# 非实时模式下，不能选择对方棋子，但如果已选中己方棋子则上面已处理吃子
+		return
+	
+	if level_data.get("realtime_mode", false) and piece.piece_color != ChessPiece.PieceColor.WHITE:
+		# 实时模式下，只能选择白方棋子
+		return
+	
+	print("棋盘接收到点击: ", piece.piece_type, " ", piece.piece_color)
 	
 	if selected_piece == piece:
 		_deselect()
@@ -225,6 +231,9 @@ func _gui_input(event):
 				var moves = selected_piece.get_possible_moves(board_state)
 				if pos in moves:
 					_move_piece(selected_piece, pos)
+					get_viewport().set_input_as_handled()
+			else:
+				_deselect()
 
 func _move_piece(piece: ChessPiece, to: Vector2i):
 	var from = piece.board_position

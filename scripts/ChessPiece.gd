@@ -22,7 +22,7 @@ func _ready():
 	size = Vector2(64, 64)
 	flat = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	z_index = 20
+	z_index = 30  # 提高棋子的基础z_index，确保在高亮之上
 
 func _gui_input(event):
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -34,7 +34,7 @@ func _gui_input(event):
 			var mouse_moved = get_global_mouse_position().distance_to(drag_start_pos)
 			if is_dragging:
 				is_dragging = false
-				z_index = 20
+				z_index = 30
 				var drop_global_pos = get_global_mouse_position()
 				piece_drag_ended.emit(self, drop_global_pos)
 				get_viewport().set_input_as_handled()
