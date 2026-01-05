@@ -95,6 +95,17 @@ func get_possible_moves(board_state: Array) -> Array[Vector2i]:
 			var forward = Vector2i(board_position.x, board_position.y + direction)
 			if _is_valid(forward) and board_state[forward.y][forward.x] == null:
 				moves.append(forward)
+				var start_row = 6 if piece_color == PieceColor.WHITE else 1
+				if board_position.y == start_row:
+					var forward2 = Vector2i(board_position.x, board_position.y + direction * 2)
+					if _is_valid(forward2) and board_state[forward2.y][forward2.x] == null:
+						moves.append(forward2)
+			for dx in [-1, 1]:
+				var capture_pos = Vector2i(board_position.x + dx, board_position.y + direction)
+				if _is_valid(capture_pos):
+					var target = board_state[capture_pos.y][capture_pos.x]
+					if target != null and target.piece_color != piece_color:
+						moves.append(capture_pos)
 		
 		PieceType.ROOK:
 			for dir in [Vector2i(0,1), Vector2i(0,-1), Vector2i(1,0), Vector2i(-1,0)]:
