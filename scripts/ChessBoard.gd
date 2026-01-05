@@ -20,6 +20,7 @@ var moves_remaining: int = 1
 var is_game_over: bool = false
 var has_converted: bool = false
 var white_king_position: Vector2i = Vector2i(-1, -1)
+var realtime_timer: Timer = null
 
 signal game_over(winner: ChessPiece.PieceColor)
 signal level_complete(level: int)
@@ -87,6 +88,13 @@ func _on_piece_clicked(piece: ChessPiece):
 	if is_ai_thinking or is_game_over:
 		return
 	
+	var level_data = LevelConfig.get_level(current_level)
+	if not level_data.get("realtime_mode", false) and piece.piece_color != current_player:
+		return
+	
+	if level_data.get("realtime_mode", false) and piece.piece_color != ChessPiece.PieceColor.WHITE:
+		return
+	
 	print("棋盘接收到点击: ", piece.piece_type, " ", piece.piece_color)
 	
 	if selected_piece:
@@ -94,9 +102,6 @@ func _on_piece_clicked(piece: ChessPiece):
 		if piece.board_position in moves:
 			_move_piece(selected_piece, piece.board_position)
 			return
-	
-	if piece.piece_color != current_player:
-		return
 	
 	if selected_piece == piece:
 		_deselect()
@@ -150,7 +155,11 @@ func _on_piece_drag_started(piece: ChessPiece):
 	if is_ai_thinking or is_game_over:
 		return
 	
-	if piece.piece_color != current_player:
+	var level_data = LevelConfig.get_level(current_level)
+	if not level_data.get("realtime_mode", false) and piece.piece_color != current_player:
+		return
+	
+	if level_data.get("realtime_mode", false) and piece.piece_color != ChessPiece.PieceColor.WHITE:
 		return
 	
 	if selected_piece and selected_piece != piece:
@@ -186,7 +195,12 @@ func _on_piece_drag_ended(piece: ChessPiece, drop_pos: Vector2):
 		piece.position = Vector2(piece.board_position.x * SQUARE_SIZE, piece.board_position.y * SQUARE_SIZE)
 		return
 	
-	if piece.piece_color != current_player:
+	var level_data = LevelConfig.get_level(current_level)
+	if not level_data.get("realtime_mode", false) and piece.piece_color != current_player:
+		piece.position = Vector2(piece.board_position.x * SQUARE_SIZE, piece.board_position.y * SQUARE_SIZE)
+		return
+	
+	if level_data.get("realtime_mode", false) and piece.piece_color != ChessPiece.PieceColor.WHITE:
 		piece.position = Vector2(piece.board_position.x * SQUARE_SIZE, piece.board_position.y * SQUARE_SIZE)
 		return
 	
@@ -274,11 +288,15 @@ func _move_piece(piece: ChessPiece, to: Vector2i):
 	
 	moves_remaining -= 1
 	if moves_remaining <= 0:
-		current_player = ChessPiece.PieceColor.BLACK if current_player == ChessPiece.PieceColor.WHITE else ChessPiece.PieceColor.WHITE
+		var level_data = LevelConfig.get_level(current_level)
+		if not level_data.get("realtime_mode", false):
+			current_player = ChessPiece.PieceColor.BLACK if current_player == ChessPiece.PieceColor.WHITE else ChessPiece.PieceColor.WHITE
 		moves_remaining = _get_moves_per_turn()
 	_deselect()
 	
 	var level_data = LevelConfig.get_level(current_level)
+	if level_data.get("realtime_mode", false):
+		return
 	if level_data.get("no_ai", false):
 		if current_player == ChessPiece.PieceColor.BLACK:
 			current_player = ChessPiece.PieceColor.WHITE
@@ -310,6 +328,13 @@ func load_level(level: int):
 	moves_remaining = _get_moves_per_turn()
 	is_game_over = false
 	has_converted = false
+	
+	var level_data = LevelConfig.get_level(current_level)
+	if level_data.get("realtime_mode", false):
+		_start_realtime_mode()
+	else:
+		_stop_realtime_mode()
+	
 	queue_redraw()
 
 func _clear_board():
@@ -369,3 +394,21 @@ func convert_black_to_white():
 	
 	if white_king_position != Vector2i(-1, -1):
 		_add_piece(ChessPiece.PieceType.KING, ChessPiece.PieceColor.WHITE, white_king_position)
+
+func _start_realtime_mode():
+	if not realtime_timer:
+		realtime_timer = Timer.new()
+		realtime_timer.wait_time = 5.0
+		realtime_timer.timeout.connect(_on_realtime_timer)
+		add_child(realtime_timer)
+	realtime_timer.start()
+
+func _stop_realtime_mode():
+	if realtime_timer:
+		realtime_timer.stop()
+
+func _on_realtime_timer():
+	if is_game_over or is_ai_thinking:
+		return
+	if ai_enabled:
+		_ai_move()
