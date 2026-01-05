@@ -251,6 +251,7 @@ func _move_piece(piece: ChessPiece, to: Vector2i):
 				is_game_over = true
 				level_complete.emit(current_level)
 			else:
+				is_game_over = true
 				var level_data = LevelConfig.get_level(current_level)
 				if level_data.get("convert_on_loss", false) and not has_converted:
 					white_king_captured.emit()
