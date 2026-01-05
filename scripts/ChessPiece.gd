@@ -7,18 +7,41 @@ enum PieceColor { WHITE, BLACK }
 var piece_type: PieceType
 var piece_color: PieceColor
 var board_position: Vector2i
+var is_dragging = false
+var original_position = Vector2.ZERO
 
 signal piece_clicked(piece: ChessPiece)
+signal piece_drag_started(piece: ChessPiece)
+signal piece_drag_ended(piece: ChessPiece, drop_pos: Vector2)
 
 func _ready():
-	pressed.connect(_on_pressed)
 	custom_minimum_size = Vector2(64, 64)
 	size = Vector2(64, 64)
 	flat = true
+	mouse_filter = Control.MOUSE_FILTER_STOP
 
-func _on_pressed():
-	print("棋子被点击")
-	piece_clicked.emit(self)
+func _gui_input(event):
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			is_dragging = true
+			original_position = position
+			z_index = 100
+			piece_drag_started.emit(self)
+			get_viewport().set_input_as_handled()
+		else:
+			if is_dragging:
+				is_dragging = false
+				z_index = 20
+				var drop_global_pos = get_global_mouse_position()
+				piece_drag_ended.emit(self, drop_global_pos)
+				get_viewport().set_input_as_handled()
+			else:
+				piece_clicked.emit(self)
+	
+	if event is InputEventMouseMotion and is_dragging:
+		var mouse_pos = get_global_mouse_position()
+		position = mouse_pos - get_parent().global_position - size / 2
+		get_viewport().set_input_as_handled()
 
 func setup(type: PieceType, color: PieceColor, pos: Vector2i):
 	piece_type = type

@@ -7,6 +7,7 @@ var board_state: Array = []
 var selected_piece: ChessPiece = null
 var current_player: ChessPiece.PieceColor = ChessPiece.PieceColor.WHITE
 var highlights: Array[ColorRect] = []
+var selection_highlight: ColorRect = null
 
 signal game_over(winner: ChessPiece.PieceColor)
 
@@ -59,7 +60,10 @@ func _add_piece(type: ChessPiece.PieceType, color: ChessPiece.PieceColor, pos: V
 	var piece = ChessPiece.new()
 	piece.setup(type, color, pos)
 	piece.position = Vector2(pos.x * SQUARE_SIZE, pos.y * SQUARE_SIZE)
+	piece.z_index = 20
 	piece.piece_clicked.connect(_on_piece_clicked)
+	piece.piece_drag_started.connect(_on_piece_drag_started)
+	piece.piece_drag_ended.connect(_on_piece_drag_ended)
 	add_child(piece)
 	board_state[pos.y][pos.x] = piece
 
@@ -80,9 +84,19 @@ func _select(piece: ChessPiece):
 		selected_piece.set_selected(false)
 	
 	selected_piece = piece
-	piece.set_selected(true)
 	
 	_clear_highlights()
+	
+	if selection_highlight:
+		selection_highlight.queue_free()
+	selection_highlight = ColorRect.new()
+	selection_highlight.position = Vector2(piece.board_position.x * SQUARE_SIZE, piece.board_position.y * SQUARE_SIZE)
+	selection_highlight.size = Vector2(SQUARE_SIZE, SQUARE_SIZE)
+	selection_highlight.color = Color(0.96, 0.96, 0.41, 0.6)
+	selection_highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	selection_highlight.z_index = 5
+	add_child(selection_highlight)
+	
 	var moves = piece.get_possible_moves(board_state)
 	for move in moves:
 		var highlight = ColorRect.new()
@@ -90,19 +104,70 @@ func _select(piece: ChessPiece):
 		highlight.size = Vector2(SQUARE_SIZE, SQUARE_SIZE)
 		highlight.color = Color(0, 1, 0, 0.3)
 		highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		highlight.z_index = 5
 		add_child(highlight)
 		highlights.append(highlight)
 
 func _deselect():
 	if selected_piece:
-		selected_piece.set_selected(false)
 		selected_piece = null
+	if selection_highlight:
+		selection_highlight.queue_free()
+		selection_highlight = null
 	_clear_highlights()
 
 func _clear_highlights():
 	for h in highlights:
 		h.queue_free()
 	highlights.clear()
+
+func _on_piece_drag_started(piece: ChessPiece):
+	if piece.piece_color != current_player:
+		return
+	
+	if selected_piece and selected_piece != piece:
+		pass
+	
+	selected_piece = piece
+	
+	_clear_highlights()
+	
+	if selection_highlight:
+		selection_highlight.queue_free()
+	selection_highlight = ColorRect.new()
+	selection_highlight.position = Vector2(piece.board_position.x * SQUARE_SIZE, piece.board_position.y * SQUARE_SIZE)
+	selection_highlight.size = Vector2(SQUARE_SIZE, SQUARE_SIZE)
+	selection_highlight.color = Color(0.96, 0.96, 0.41, 0.6)
+	selection_highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	selection_highlight.z_index = 5
+	add_child(selection_highlight)
+	
+	var moves = piece.get_possible_moves(board_state)
+	for move in moves:
+		var highlight = ColorRect.new()
+		highlight.position = Vector2(move.x * SQUARE_SIZE, move.y * SQUARE_SIZE)
+		highlight.size = Vector2(SQUARE_SIZE, SQUARE_SIZE)
+		highlight.color = Color(0, 1, 0, 0.3)
+		highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		highlight.z_index = 5
+		add_child(highlight)
+		highlights.append(highlight)
+
+func _on_piece_drag_ended(piece: ChessPiece, drop_pos: Vector2):
+	if piece.piece_color != current_player:
+		piece.position = Vector2(piece.board_position.x * SQUARE_SIZE, piece.board_position.y * SQUARE_SIZE)
+		return
+	
+	var local_pos = drop_pos - global_position
+	var board_pos = Vector2i(int(local_pos.x / SQUARE_SIZE), int(local_pos.y / SQUARE_SIZE))
+	
+	if board_pos.x >= 0 and board_pos.x < 8 and board_pos.y >= 0 and board_pos.y < 8:
+		var moves = piece.get_possible_moves(board_state)
+		if board_pos in moves:
+			_move_piece(piece, board_pos)
+			return
+	
+	piece.position = Vector2(piece.board_position.x * SQUARE_SIZE, piece.board_position.y * SQUARE_SIZE)
 
 func _gui_input(event):
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
